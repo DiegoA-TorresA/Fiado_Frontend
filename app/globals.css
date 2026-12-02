@@ -25,13 +25,13 @@
   }
   .auth-card-wide { max-width: 1120px; grid-template-columns: minmax(0, 1.22fr) minmax(300px, .78fr); }
   .auth-form { @apply flex min-w-0 flex-col bg-white; padding: clamp(28px, 5vw, 58px); color: #0f172a; }
-  .auth-brand { @apply mb-7 flex items-center justify-center gap-3.5; }
-  .auth-brand > span:last-child { @apply grid gap-0.5 text-left; }
-  .auth-brand strong { @apply text-2xl font-extrabold leading-none tracking-tight text-slate-900; }
-  .auth-brand small { @apply text-[10px] font-semibold tracking-[.18em] text-slate-400; }
+  .auth-brand { @apply mb-7 flex items-center justify-center gap-4; }
+  .auth-brand > span:last-child { @apply grid gap-1 text-left; }
+  .auth-brand strong { @apply text-[36px] font-black leading-[0.92] tracking-[-0.03em] text-[#081329]; }
+  .auth-brand small { @apply text-[10.5px] font-semibold tracking-[.15em] text-slate-500; }
   .brand-mark {
-    @apply grid h-[54px] w-[54px] shrink-0 place-items-center rounded-2xl;
-    filter: drop-shadow(0 8px 16px rgb(34 148 214 / 26%));
+    @apply grid h-[60px] w-[60px] shrink-0 place-items-center rounded-2xl;
+    filter: drop-shadow(0 8px 16px rgb(34 148 214 / 24%));
   }
   .brand-mark svg { @apply h-full w-full; }
   .auth-heading { @apply mb-6 text-center; }
@@ -95,7 +95,7 @@
   .auth-orbit-one { width: 180px; height: 180px; top: 16%; left: -130px; }
   .auth-orbit-two { width: 110px; height: 110px; right: -75px; bottom: 23%; }
   .app-header { @apply flex flex-wrap items-center gap-4 border-b border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-slate-800 dark:bg-slate-900; }
-  .app-brand { @apply flex items-center gap-2.5 text-lg font-extrabold tracking-tight text-slate-900 dark:text-white; }
+  .app-brand { @apply flex items-center gap-2.5 text-xl font-black tracking-tight text-[#081329] dark:text-white; }
   .brand-mini { @apply grid h-8 w-8 place-items-center rounded-lg bg-indigo-600 text-white; }
   .brand-mini-svg { @apply shrink-0; filter: drop-shadow(0 3px 6px rgb(34 148 214 / 24%)); }
   .app-nav { @apply flex flex-1 flex-wrap gap-2 text-sm; }

@@ -12,7 +12,7 @@ type AuthLayoutProps = {
 function BrandMark() {
   return (
     <span className="brand-mark" aria-hidden="true">
-      <BrandLogo size={54} />
+      <BrandLogo size={60} />
     </span>
   );
 }
