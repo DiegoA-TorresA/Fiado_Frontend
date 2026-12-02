@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import BrandLogo from './BrandLogo';
 
 type AuthLayoutProps = {
   children: ReactNode;
@@ -11,12 +12,7 @@ type AuthLayoutProps = {
 function BrandMark() {
   return (
     <span className="brand-mark" aria-hidden="true">
-      <svg viewBox="0 0 40 40" fill="none">
-        <path d="M8 13.5h22a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3v-15a3 3 0 0 1 3-3h18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M7.5 17h25.2v8.5H7.5z" fill="currentColor" fillOpacity=".18" />
-        <path d="M27 21.3h.1" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />
-        <path d="m13 8 4 4 7-7" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      <BrandLogo size={54} />
     </span>
   );
 }

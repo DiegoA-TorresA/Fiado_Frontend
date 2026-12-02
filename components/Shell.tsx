@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getSession, logout, withBase, Session } from '@/lib/api';
+import BrandLogo from './BrandLogo';
 
 type LinkItem = readonly [string, string];
 const superadminNav: LinkItem[] = [['/superadmin/comercios', 'Usuarios y negocios']];
@@ -51,7 +52,7 @@ export default function Shell({ role, title, children }: { role: Session['role']
   return (
     <div className="min-h-screen">
       <header className="app-header">
-        <Link href={home(session)} className="app-brand"><span className="brand-mini">F</span> Fiado</Link>
+        <Link href={home(session)} className="app-brand"><BrandLogo size={34} className="brand-mini-svg" /> <span>Fiado</span></Link>
         <nav className="app-nav">{nav.map(([href, label]) => <Link key={href} href={href} className="nav-link">{label}</Link>)}</nav>
         <button onClick={endSession} className="logout-link">Cerrar sesión</button>
       </header>
