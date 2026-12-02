@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { post, setSession, Session } from '@/lib/api';
+import { post, setSession, withBase, Session } from '@/lib/api';
 import Field, { btnCls, Msg } from '@/components/Field';
 import AuthLayout from '@/components/AuthLayout';
 
@@ -20,7 +20,7 @@ export default function Login() {
     try {
       const session = await post<Session>('/auth/login', form);
       setSession(session);
-      window.location.href = destination(session);
+      window.location.href = withBase(destination(session));
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);

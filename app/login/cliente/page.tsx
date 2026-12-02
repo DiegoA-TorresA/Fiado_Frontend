@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { post, setSession, Session } from '@/lib/api';
+import { post, setSession, withBase, Session } from '@/lib/api';
 import Field, { btnCls, Msg, inputCls } from '@/components/Field';
 import AuthLayout from '@/components/AuthLayout';
 
@@ -14,7 +14,7 @@ export default function LoginCliente() {
     try {
       const session = await post<Session>('/auth/customer-login', Object.fromEntries(new FormData(event.currentTarget)));
       setSession(session);
-      window.location.href = '/estado-cuenta';
+      window.location.href = withBase('/estado-cuenta');
     } catch (e) { setError((e as Error).message); setBusy(false); }
   }
   return (

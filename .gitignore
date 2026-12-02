@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.local.example
+
+node_modules/
+.next/
+out/
+playwright-report/
+test-results/
+*.log

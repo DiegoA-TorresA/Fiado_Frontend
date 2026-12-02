@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { post, setSession, Session } from '@/lib/api';
+import { post, setSession, withBase, Session } from '@/lib/api';
 import Field, { btnCls, Msg, inputCls } from '@/components/Field';
 import AuthLayout from '@/components/AuthLayout';
 
@@ -26,7 +26,7 @@ export default function Registro() {
     try {
       const session = await post<Session>('/auth/register-store', form);
       setSession(session);
-      window.location.href = session.tipoDocumento === 'DNI' ? '/negocio-personal' : '/comercio';
+      window.location.href = withBase(session.tipoDocumento === 'DNI' ? '/negocio-personal' : '/comercio');
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);

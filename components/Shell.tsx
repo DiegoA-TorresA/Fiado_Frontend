@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { getSession, logout, Session } from '@/lib/api';
+import { getSession, logout, withBase, Session } from '@/lib/api';
 
 type LinkItem = readonly [string, string];
 const superadminNav: LinkItem[] = [['/superadmin/comercios', 'Usuarios y negocios']];
@@ -29,7 +29,7 @@ function returnToGlobalAdmin() {
   if (!saved) { localStorage.removeItem('superadmin-session'); logout(); return; }
   localStorage.setItem('session', saved);
   localStorage.removeItem('superadmin-session');
-  window.location.href = '/superadmin/comercios';
+  window.location.href = withBase('/superadmin/comercios');
 }
 
 export default function Shell({ role, title, children }: { role: Session['role']; title: string; children: React.ReactNode }) {

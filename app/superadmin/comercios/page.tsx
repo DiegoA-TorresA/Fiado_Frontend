@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import Shell from '@/components/Shell';
-import { api, getSession, setSession, Session } from '@/lib/api';
+import { api, getSession, setSession, withBase, Session } from '@/lib/api';
 import { inputCls } from '@/components/Field';
 
 type Account = {
@@ -92,7 +92,7 @@ export default function Usuarios() {
       if (!globalSession || globalSession.role !== 'SUPERADMIN') throw new Error('La sesión de administrador global ya no está disponible.');
       localStorage.setItem('superadmin-session', JSON.stringify(globalSession));
       setSession(session);
-      window.location.href = session.tipoDocumento === 'DNI' ? '/negocio-personal' : '/comercio';
+      window.location.href = withBase(session.tipoDocumento === 'DNI' ? '/negocio-personal' : '/comercio');
     } catch (e) { setError((e as Error).message); setBusy(null); }
   }
 

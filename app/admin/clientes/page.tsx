@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Check, Copy, KeyRound, Users, Wallet } from 'lucide-react';
 import Shell from '@/components/Shell';
 import Field, { btnCls, Msg } from '@/components/Field';
-import { api, post, money } from '@/lib/api';
+import { api, post, money, withBase } from '@/lib/api';
 
 type Customer = {
   id: number;
@@ -53,7 +53,7 @@ export default function Clientes() {
   useEffect(() => { load(); }, [load]);
 
   function showInvite(token: string, name: string) {
-    setInvite({ name, url: `${window.location.origin}/activar?token=${encodeURIComponent(token)}` });
+    setInvite({ name, url: `${window.location.origin}${withBase('/activar/')}?token=${encodeURIComponent(token)}` });
     setCopied(false);
   }
 
