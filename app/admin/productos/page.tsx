@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ImagePlus, PackagePlus } from 'lucide-react';
 import Shell from '@/components/Shell';
 import Field, { btnCls, Msg } from '@/components/Field';
-import { api, post, money } from '@/lib/api';
+import { api, post, money, currencySymbol } from '@/lib/api';
 
 type Product = {
   id: number;
@@ -12,6 +12,7 @@ type Product = {
   marca: string | null;
   proveedor: string | null;
   unidad_medida: string;
+  moneda?: 'PEN' | 'USD';
   activo: boolean | number;
   imagen_url: string | null;
   precio_contado: number;
@@ -47,6 +48,7 @@ export default function Productos() {
         nombre: values.get('nombre'), imagenUrl: values.get('imagenUrl') || null,
         descripcion: values.get('descripcion') || null, marca: values.get('marca') || null,
         proveedor: values.get('proveedor') || null, unidadMedida: values.get('unidadMedida'),
+        moneda: values.get('moneda') || 'PEN',
         precioContado: contado, precioLista: lista,
         finMes: values.get('finMes') === 'on', cuotas: values.get('cuotas') === 'on',
       });
@@ -79,7 +81,7 @@ export default function Productos() {
   return (
     <Shell role="ADMIN" title="Catálogo de productos">
       <div className="workspace-page">
-        <p className="workspace-intro">Agrega los productos que vendes. El precio de lista se usará para calcular las compras a crédito.</p>
+        <p className="workspace-intro">Agrega los productos o servicios que vendes. El precio de lista se usará para calcular las compras a crédito en la moneda seleccionada.</p>
         <Msg err={err} ok={notice} />
         <div className="workspace-grid workspace-product-grid">
           <form onSubmit={submit} className="workspace-card workspace-form">
@@ -91,11 +93,14 @@ export default function Productos() {
                 <Field label="Marca (opcional)" name="marca" maxLength={80} help="Marca comercial del producto." />
                 <Field label="Proveedor (opcional)" name="proveedor" maxLength={120} help="Quién te abastece este producto o servicio." />
               </div>
-              <Field label="Unidad de medida" name="unidadMedida" options={UNIDADES} defaultValue="unidad" help="Cómo se vende: por unidad, kilo, litro, paquete o como servicio." />
+              <div className="workspace-form-pair">
+                <Field label="Unidad de medida" name="unidadMedida" options={UNIDADES} defaultValue="unidad" help="Cómo se vende: por unidad, kilo, litro, paquete o como servicio." />
+                <Field label="Moneda" name="moneda" options={['PEN', 'USD']} defaultValue="PEN" help="Moneda de los precios; debe coincidir con la moneda del crédito del cliente." />
+              </div>
               <Field label="Imagen (URL opcional)" name="imagenUrl" type="url" maxLength={255} placeholder="https://…" help="Pega un enlace público a una imagen del producto." />
               <div className="workspace-form-pair">
-                <Field label="Precio al contado (S/)" name="precioContado" type="number" step="0.01" min="0.01" required help="Precio cuando se paga al contado." />
-                <Field label="Precio de lista (S/)" name="precioLista" type="number" step="0.01" min="0.01" required help="Precio usado para las ventas a crédito." />
+                <Field label="Precio al contado" name="precioContado" type="number" step="0.01" min="0.01" required help="Precio cuando se paga al contado (en la moneda elegida)." />
+                <Field label="Precio de lista (crédito)" name="precioLista" type="number" step="0.01" min="0.01" required help="Precio usado para las ventas a crédito; debe ser mayor o igual al contado." />
               </div>
               <fieldset className="workspace-options">
                 <legend>Modalidades aceptadas</legend>
@@ -110,22 +115,27 @@ export default function Productos() {
           <section className="workspace-card workspace-list-card">
             <div className="workspace-card-heading"><span className="workspace-step">{list.length}</span><div><h2>Productos y servicios</h2><p>Precios disponibles para tu tienda.</p></div></div>
             {list.length === 0 ? <div className="workspace-empty"><ImagePlus size={30} /><strong>Tu catálogo está vacío</strong><span>Agrega un producto para usarlo en el punto de venta.</span></div> : (
-              <div className="workspace-product-cards">{list.map(product => <article key={product.id} className="workspace-product-card">
-                {product.imagen_url
-                  ? <img src={product.imagen_url} alt={product.nombre} loading="lazy" className="workspace-product-image" />
-                  : <div className="workspace-product-placeholder" aria-label="Sin imagen"><ImagePlus size={28} /></div>}
-                <div className="workspace-product-info">
-                  <h3>{product.nombre}{!product.activo && <small className="workspace-overdue"> · De baja</small>}</h3>
-                  {(product.marca || product.descripcion) && <p className="workspace-product-modes">{[product.marca, product.descripcion].filter(Boolean).join(' · ')}</p>}
-                  <p className="workspace-product-modes">Por {product.unidad_medida}{product.proveedor ? ` · Proveedor: ${product.proveedor}` : ''}</p>
-                  <div className="workspace-prices"><span>Contado <strong>S/ {money(Number(product.precio_contado))}</strong></span><span>Crédito <strong>S/ {money(Number(product.precio_lista))}</strong></span></div>
-                  <p className="workspace-product-modes">{product.permite_fin_mes ? 'Fin de mes' : ''}{product.permite_fin_mes && product.permite_cuotas ? ' · ' : ''}{product.permite_cuotas ? 'Cuotas' : ''}</p>
-                  <div className="workspace-invite-actions">
-                    <button type="button" className="workspace-text-button" onClick={() => setActive(product, !product.activo)}>{product.activo ? 'Dar de baja' : 'Reactivar'}</button>
-                    <button type="button" className="workspace-text-button" onClick={() => remove(product)} title="Solo se puede eliminar si no tiene ventas">Eliminar</button>
-                  </div>
-                </div>
-              </article>)}</div>
+              <div className="workspace-product-cards">{list.map(product => {
+                const sym = currencySymbol(product.moneda);
+                return (
+                  <article key={product.id} className="workspace-product-card">
+                    {product.imagen_url
+                      ? <img src={product.imagen_url} alt={product.nombre} loading="lazy" className="workspace-product-image" />
+                      : <div className="workspace-product-placeholder" aria-label="Sin imagen"><ImagePlus size={28} /></div>}
+                    <div className="workspace-product-info">
+                      <h3>{product.nombre}{!product.activo && <small className="workspace-overdue"> · De baja</small>}</h3>
+                      {(product.marca || product.descripcion) && <p className="workspace-product-modes">{[product.marca, product.descripcion].filter(Boolean).join(' · ')}</p>}
+                      <p className="workspace-product-modes">Por {product.unidad_medida} · {product.moneda ?? 'PEN'}{product.proveedor ? ` · Proveedor: ${product.proveedor}` : ''}</p>
+                      <div className="workspace-prices"><span>Contado <strong>{sym} {money(Number(product.precio_contado))}</strong></span><span>Crédito <strong>{sym} {money(Number(product.precio_lista))}</strong></span></div>
+                      <p className="workspace-product-modes">{product.permite_fin_mes ? 'Fin de mes' : ''}{product.permite_fin_mes && product.permite_cuotas ? ' · ' : ''}{product.permite_cuotas ? 'Cuotas' : ''}</p>
+                      <div className="workspace-invite-actions">
+                        <button type="button" className="workspace-text-button" onClick={() => setActive(product, !product.activo)}>{product.activo ? 'Dar de baja' : 'Reactivar'}</button>
+                        <button type="button" className="workspace-text-button" onClick={() => remove(product)} title="Solo se puede eliminar si no tiene ventas">Eliminar</button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}</div>
             )}
           </section>
         </div>

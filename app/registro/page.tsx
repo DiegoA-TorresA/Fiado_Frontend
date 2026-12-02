@@ -1,11 +1,11 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { post, setSession, withBase, Session } from '@/lib/api';
+import { post, setSession, withBase, BUSINESS_TYPES, Session } from '@/lib/api';
 import Field, { btnCls, Msg, inputCls } from '@/components/Field';
 import AuthLayout from '@/components/AuthLayout';
 
-const businessTypes = ['Bodega', 'Carnicería', 'Peluquería', 'Bazar', 'Minimarket', 'Ferretería', 'Restaurante', 'Otro'];
+const businessTypes = BUSINESS_TYPES;
 
 export default function Registro() {
   const [tipoDocumento, setTipoDocumento] = useState<'RUC' | 'DNI'>('RUC');

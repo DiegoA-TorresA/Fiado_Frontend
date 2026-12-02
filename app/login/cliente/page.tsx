@@ -20,8 +20,8 @@ export default function LoginCliente() {
   return (
     <AuthLayout title="Acceso para clientes" description="Consulta el crédito que tienes en un negocio." variant="customer">
       <form method="post" onSubmit={submit} autoComplete="on" className="auth-fields">
-        <Field label="Nombre del negocio" name="nombreNegocio" type="text" autoComplete="organization"
-          maxLength={120} required help="Escribe el nombre del negocio donde tienes el crédito." />
+        <Field label="Nombre o RUC/DNI del negocio" name="nombreNegocio" type="text" autoComplete="organization"
+          maxLength={120} required help="Escribe el nombre comercial o el RUC/DNI del negocio donde tienes el crédito." />
         <Field label="Tu DNI personal" name="dni" type="text" inputMode="numeric" minLength={8} maxLength={8}
           pattern="[0-9]{8}" required onChange={event => { event.currentTarget.value = event.currentTarget.value.replace(/\D/g, '').slice(0, 8); }}
           help="DNI con el que el negocio registró tu crédito." />

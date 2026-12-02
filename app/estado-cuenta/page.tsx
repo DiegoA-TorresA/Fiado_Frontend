@@ -5,18 +5,24 @@ import { useSearchParams } from 'next/navigation';
 import Shell from '@/components/Shell';
 import HelpTip from '@/components/HelpTip';
 import { btnCls, Msg } from '@/components/Field';
-import { api, post, getSession, money, today, Session } from '@/lib/api';
+import { api, post, getSession, money, today, currencySymbol, Session } from '@/lib/api';
 
 type Row = {
-  sale_id: number; n: number; due: string; delCiclo: boolean; fechaCompra: string; diasTranscurridos: number;
+  sale_id: number; n: number; due: string; delCiclo: boolean; fechaCompra: string;
+  diasTranscurridos: number; diasGracia?: number;
   producto: string; cantidad: number; plazoTotal: number; montoVenta: number; montoCuota: number;
   diasMora: number; mora: number; pendInteres: number; pendCapital: number; totalExigible: number;
   imputado: { mora: number; interes: number; capital: number };
 };
 type Statement = {
   cliente: { nombre: string; moneda: string; lmc: number; disponible: number };
+  tasas?: {
+    tipo: string; pactada: number; capitalizacion: number;
+    teaPct: string; temPct: string; tedPct: string;
+    tipoMora: string; pactadaMora: number; teaMoraPct: string; tedMoraPct: string;
+  };
   fechaEfectiva: string; fechaCorteReporte: string; fechaPagoCiclo: string; vistaPrevia: boolean; detalle: Row[];
-  itemsMora: { concepto: string; saleId: number; cuota: number; producto: string; vencimiento: string; diasMora: number; base: number; mora: number; tasa: number; tipoTasa: string }[];
+  itemsMora: { concepto: string; saleId: number; cuota: number; producto: string; vencimiento: string; diasMora: number; base: number; mora: number; tasa: number; tipoTasa: string; tedMoraPct?: string }[];
   totales: {
     mora: number; interes: number; capital: number; deudaExigible: number;
     interesFecha: number; moraFecha: number; totalFecha: number; pendienteFuturo: number; exigible: number;
@@ -27,7 +33,7 @@ type Customer = { id: number; nombre: string; dni: string };
 const COLUMNS = [
   ['Compra / detalle', 'Producto, cantidad y número de cuota del cronograma.'],
   ['Monto', 'Monto original de esta cuota: capital más interés programado.'],
-  ['Días', 'Días comerciales 30/360 desde la fecha de compra hasta la fecha consultada.'],
+  ['Días', 'Días comerciales 30/360 entre la fecha de compra y la fecha de vencimiento pactada de esta cuota.'],
   ['Interés', 'Interés pendiente de esta cuota, según el cronograma calculado con la tasa pactada.'],
   ['Vence', 'Fecha de vencimiento pactada para esta cuota.'],
   ['Días mora', 'Días comerciales de atraso al día de la consulta.'],
@@ -90,7 +96,7 @@ function Cuenta({ admin }: { admin: boolean }) {
     }
   }
 
-  const currency = data?.cliente.moneda === 'PEN' ? 'S/' : data?.cliente.moneda ?? 'S/';
+  const currency = currencySymbol(data?.cliente.moneda);
 
   return (
     <div className="workspace-page">
@@ -108,7 +114,7 @@ function Cuenta({ admin }: { admin: boolean }) {
         </div>
         {admin && <>
           <div className="workspace-field">
-            <label htmlFor="statement-payment">Pago a registrar ({data?.cliente.moneda === 'USD' ? 'USD' : 'S/'}) <HelpTip text="No se aceptan pagos parciales: el monto debe ser el total a pagar del ciclo. Se imputa primero a la mora, luego al interés y finalmente al capital." /></label>
+            <label htmlFor="statement-payment">Pago a registrar ({currency}) <HelpTip text="No se aceptan pagos parciales: el monto debe ser el total a pagar del ciclo. Se imputa primero a la mora, luego al interés y finalmente al capital." /></label>
             <input id="statement-payment" type="number" min="0" step="0.01" value={payment}
               onChange={event => setPayment(Math.max(0, Number(event.target.value)))} />
           </div>
@@ -118,12 +124,20 @@ function Cuenta({ admin }: { admin: boolean }) {
         {data && <button className="workspace-secondary-button print-hide" onClick={() => window.print()}><Printer size={16} /> Imprimir reporte</button>}
       </section>
       <Msg err={error} ok={notice} />
-      {payment > 0 && admin && <p className="workspace-report-note">{exactPayment ? 'Vista previa de imputación; el pago solo se registra al pulsar «Registrar pago».' : `No se permiten pagos parciales. El pago de este ciclo debe ser ${currency} ${money(cycleTotal)}.`}</p>}
+      {payment > 0 && admin && <p className="workspace-report-note">{exactPayment ? 'Vista previa de imputación (1° mora, 2° interés, 3° capital); el pago solo se registra al pulsar «Registrar pago».' : `No se permiten pagos parciales. El pago de este ciclo debe ser ${currency} ${money(cycleTotal)}.`}</p>}
 
       {data && <>
         <section className="workspace-card workspace-statement-heading">
-          <div><span className="workspace-report-kicker">REPORTE DE CUENTA</span><h2>{data.cliente.nombre}</h2>
-            <p>Consultado al {formatDate(date)} · Fecha de corte: {formatDate(data.fechaCorteReporte)} · Fecha de pago pactada: {formatDate(data.fechaPagoCiclo)}</p></div>
+          <div><span className="workspace-report-kicker">REPORTE DE CUENTA · BASE 30/360</span><h2>{data.cliente.nombre}</h2>
+            <p>Consultado al {formatDate(date)} · Fecha de corte: {formatDate(data.fechaCorteReporte)} · Fecha de pago pactada: {formatDate(data.fechaPagoCiclo)}</p>
+            {data.tasas && (
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                Compensatoria ({data.tasas.tipo} {data.tasas.pactada}%{data.tasas.tipo === 'TNA' ? ` cap. ${data.tasas.capitalizacion}d` : ''}): <strong>TEA {data.tasas.teaPct}%</strong> · <strong>TEM {data.tasas.temPct}%</strong> · <strong>TED {data.tasas.tedPct}%</strong>
+                {' | '}
+                Moratoria ({data.tasas.tipoMora} {data.tasas.pactadaMora}%): <strong>TEA {data.tasas.teaMoraPct}%</strong> · <strong>TEDm {data.tasas.tedMoraPct}%</strong>
+              </p>
+            )}
+          </div>
           <div className="workspace-credit-chip"><small>Línea disponible</small><strong>{currency} {money(Number(data.cliente.disponible))}</strong></div>
         </section>
 
@@ -153,7 +167,8 @@ function Cuenta({ admin }: { admin: boolean }) {
             <tbody>{data.itemsMora.map(item => <tr key={`m-${item.saleId}-${item.cuota}`}>
               <td><strong>{item.concepto}</strong><small>Compra #{item.saleId} · {item.producto} · cuota {item.cuota}</small></td>
               <td>{formatDate(item.vencimiento)}</td><td><span className="workspace-overdue">{item.diasMora}</span></td>
-              <td>{currency} {money(Number(item.base))}</td><td>{item.tipoTasa} {item.tasa}%</td>
+              <td>{currency} {money(Number(item.base))}</td>
+              <td>{item.tipoTasa} {item.tasa}%{item.tedMoraPct ? <small>TEDm {item.tedMoraPct}%</small> : null}</td>
               <td><strong className="workspace-overdue">{currency} {money(Number(item.mora))}</strong></td>
             </tr>)}</tbody>
           </table></div>
@@ -172,7 +187,6 @@ function Cuenta({ admin }: { admin: boolean }) {
 }
 
 export default function EstadoCuenta() {
-  // se espera a leer la sesión: si se asumiera CLIENTE, el Shell redirigiría al comercio a su inicio
   const [role, setRole] = useState<Session['role'] | null>(null);
   useEffect(() => { const session = getSession(); setRole(session ? session.role : 'CLIENTE'); }, []);
   if (!role) return null;

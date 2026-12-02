@@ -4,17 +4,18 @@ import Link from 'next/link';
 import { ShoppingCart, ReceiptText } from 'lucide-react';
 import Shell from '@/components/Shell';
 import Field, { btnCls, Msg } from '@/components/Field';
-import { api, post, money, today } from '@/lib/api';
+import { api, post, money, today, currencySymbol } from '@/lib/api';
 
 type Customer = { id: number; nombre: string; dni: string; moneda: string; disponible: number; plazo_max: number; activo?: boolean | number };
 type Product = {
-  id: number; nombre: string; precio_lista: number;
+  id: number; nombre: string; moneda?: string; precio_lista: number;
   permite_fin_mes: boolean | number; permite_cuotas: boolean | number; activo?: boolean | number;
 };
 type Quote = {
   customerName: string; currency: string; available: number; remainingAvailable: number;
-  productName: string; unitPrice: number; quantity: number; amount: number; date: string;
+  productName: string; unitPrice: number; quantity: number; amount: number; deudaCapitalizada?: number; date: string;
   daysToPayment: number; interest: number; total: number; firstPayment: number; firstDue: string;
+  tasas?: { tipo: string; pactada: number; capitalizacion: number; teaPct: string; temPct: string; tedPct: string };
   schedule: { n: number; due: string; capital: number; interes: number; total: number }[];
 };
 type Sale = { id: number; fechaCompra: string; cantidad: number; monto: number; plazo: number; cliente: string; producto: string; moneda: string };
@@ -49,14 +50,15 @@ export default function POS() {
   useEffect(() => {
     Promise.all([api<Customer[]>('/customers'), api<Product[]>('/products'), api<Sale[]>('/sales/recent?limit=8')])
       .then(([allCustomers, allProducts, nextSales]) => {
-        // solo clientes y productos activos se pueden usar en una venta al crédito
         const nextCustomers = allCustomers.filter(item => item.activo === undefined || Boolean(item.activo));
         const nextProducts = allProducts.filter(item => item.activo === undefined || Boolean(item.activo));
         setCustomers(nextCustomers); setProducts(nextProducts); setRecent(nextSales);
         setCustomerId(nextCustomers[0] ? String(nextCustomers[0].id) : '');
-        setProductId(nextProducts[0] ? String(nextProducts[0].id) : '');
+        const firstCurr = nextCustomers[0]?.moneda ?? 'PEN';
+        const matchingProd = nextProducts.find(p => (p.moneda ?? 'PEN') === firstCurr) ?? nextProducts[0];
+        setProductId(matchingProd ? String(matchingProd.id) : '');
         if (nextCustomers[0]) setMonths(Math.min(3, Number(nextCustomers[0].plazo_max)));
-        if (nextProducts[0] && !isAllowed(nextProducts[0].permite_fin_mes) && isAllowed(nextProducts[0].permite_cuotas)) setMode('installments');
+        if (matchingProd && !isAllowed(matchingProd.permite_fin_mes) && isAllowed(matchingProd.permite_cuotas)) setMode('installments');
       })
       .catch(cause => setError((cause as Error).message));
   }, []);
@@ -92,6 +94,10 @@ export default function POS() {
     if (customer) {
       if (Number(customer.plazo_max) < 2) setMode('endOfMonth');
       setMonths(current => Math.min(Math.max(2, current), Number(customer.plazo_max)));
+      const matchingProd = products.find(p => (p.moneda ?? 'PEN') === customer.moneda);
+      if (matchingProd && (selectedProduct?.moneda ?? 'PEN') !== customer.moneda) {
+        chooseProduct(String(matchingProd.id));
+      }
     }
   }
 
@@ -115,10 +121,12 @@ export default function POS() {
     }
   }
 
+  const quoteSym = currencySymbol(quote?.currency);
+
   return (
     <Shell role="ADMIN" title="Punto de venta">
       <div className="workspace-page">
-        <p className="workspace-intro">Asigna una compra a la cuenta de un cliente. Revisa el crédito disponible y el cronograma antes de confirmar.</p>
+        <p className="workspace-intro">Asigna una compra a la cuenta de un cliente. Revisa el crédito disponible, las tasas derivadas (7 decimales) y el cronograma antes de confirmar.</p>
         <Msg err={error} ok={notice} />
         {(customers.length === 0 || products.length === 0) && <div className="workspace-prerequisite">
           Para registrar una venta necesitas al menos un <Link href="/admin/clientes">cliente</Link> y un <Link href="/admin/productos">producto</Link>.
@@ -130,13 +138,13 @@ export default function POS() {
               <div className="workspace-field">
                 <label htmlFor="sale-customer">Cliente</label>
                 <select id="sale-customer" value={customerId} onChange={event => chooseCustomer(event.target.value)} required disabled={!customers.length}>
-                  {customers.map(customer => <option key={customer.id} value={customer.id}>{customer.nombre} · DNI {customer.dni}</option>)}
+                  {customers.map(customer => <option key={customer.id} value={customer.id}>{customer.nombre} · DNI {customer.dni} ({customer.moneda})</option>)}
                 </select>
               </div>
               <div className="workspace-field">
                 <label htmlFor="sale-product">Producto</label>
                 <select id="sale-product" value={productId} onChange={event => chooseProduct(event.target.value)} required disabled={!products.length}>
-                  {products.map(product => <option key={product.id} value={product.id}>{product.nombre} · {selectedCustomer?.moneda ?? 'PEN'} {money(Number(product.precio_lista))}</option>)}
+                  {products.map(product => <option key={product.id} value={product.id}>{product.nombre} · {currencySymbol(product.moneda)} {money(Number(product.precio_lista))}</option>)}
                 </select>
               </div>
               <div className="workspace-form-pair">
@@ -164,14 +172,23 @@ export default function POS() {
             </div>
 
             {quote && <section className="workspace-quote" aria-label="Vista previa de compra">
-              <h3>Vista previa</h3>
+              <h3>Vista previa (Base 30/360)</h3>
               <div><span>Compra</span><strong>{quote.quantity} × {quote.productName}</strong></div>
-              <div><span>Crédito disponible</span><strong>{quote.currency} {money(quote.available)}</strong></div>
-              <div><span>Días hasta el primer vencimiento</span><strong>{quote.daysToPayment}</strong></div>
-              <div><span>Interés estimado</span><strong>{quote.currency} {money(quote.interest)}</strong></div>
-              <div><span>{term === 1 ? 'Total a fin de mes' : `Cuota mensual estimada (${term} meses)`}</span><strong>{quote.currency} {money(term === 1 ? quote.total : quote.firstPayment)}</strong></div>
+              <div><span>Crédito disponible</span><strong>{quoteSym} {money(quote.available)}</strong></div>
+              <div><span>{term === 1 ? 'Días hasta el pago pactado' : 'Días de gracia total'}</span><strong>{quote.daysToPayment}</strong></div>
+              {term > 1 && quote.deudaCapitalizada !== undefined && (
+                <div><span>Deuda capitalizada (gracia)</span><strong>{quoteSym} {money(quote.deudaCapitalizada)}</strong></div>
+              )}
+              <div><span>Interés estimado</span><strong>{quoteSym} {money(quote.interest)}</strong></div>
+              <div><span>{term === 1 ? 'Total a fin de mes' : `Cuota mensual fija (${term} meses)`}</span><strong>{quoteSym} {money(term === 1 ? quote.total : quote.firstPayment)}</strong></div>
               <div><span>Primer vencimiento</span><strong>{displayDate(quote.firstDue)}</strong></div>
-              <div className="workspace-quote-total"><span>{quote.currency} {money(quote.amount)} · disponible después</span><strong>{quote.currency} {money(quote.remainingAvailable)}</strong></div>
+              {quote.tasas && (
+                <div>
+                  <span>Tasas ({quote.tasas.tipo} {quote.tasas.pactada}%{quote.tasas.tipo === 'TNA' ? ` · cap. ${quote.tasas.capitalizacion}d` : ''})</span>
+                  <strong>TEA {quote.tasas.teaPct}% · TEM {quote.tasas.temPct}% · TED {quote.tasas.tedPct}%</strong>
+                </div>
+              )}
+              <div className="workspace-quote-total"><span>{quoteSym} {money(quote.amount)} · disponible después</span><strong>{quoteSym} {money(quote.remainingAvailable)}</strong></div>
             </section>}
             <button className={`${btnCls} workspace-primary-button`} disabled={busy || !quote || !customers.length || !products.length}>
               {busy ? 'Registrando…' : 'Confirmar compra'}
@@ -187,7 +204,7 @@ export default function POS() {
                   <td>{displayDate(sale.fechaCompra)}</td>
                   <td>{sale.cliente}</td>
                   <td>{sale.cantidad} × {sale.producto}</td>
-                  <td><strong>{sale.moneda} {money(Number(sale.monto))}</strong></td>
+                  <td><strong>{currencySymbol(sale.moneda)} {money(Number(sale.monto))}</strong></td>
                   <td>{sale.plazo === 1 ? 'Fin de mes' : `${sale.plazo} cuotas`}</td>
                 </tr>)}</tbody>
               </table></div>

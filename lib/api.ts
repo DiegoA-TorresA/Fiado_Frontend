@@ -1,6 +1,12 @@
 const API = (process.env.NEXT_PUBLIC_API ?? 'http://localhost:4000/api').replace(/\/+$/, '');
 export const BASE_PATH = (process.env.NEXT_PUBLIC_BASE_PATH ?? '').replace(/\/+$/, '');
 export const withBase = (path: string) => `${BASE_PATH}${path.startsWith('/') ? path : `/${path}`}`;
+export const BUSINESS_TYPES = [
+  'Bodega', 'Supermercado de barrio', 'Minimarket', 'Frutería', 'Carnicería',
+  'Pollería', 'Pescadería', 'Panadería', 'Bazar', 'Licorería',
+  'Peluquería', 'Spa', 'Ferretería', 'Restaurante', 'Otro',
+];
+export const currencySymbol = (moneda?: string) => (moneda === 'USD' ? 'USD' : 'S/');
 
 export type Session = {
   token: string;

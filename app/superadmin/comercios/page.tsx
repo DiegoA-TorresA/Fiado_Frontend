@@ -1,8 +1,9 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import Shell from '@/components/Shell';
-import { api, getSession, setSession, withBase, Session } from '@/lib/api';
-import { inputCls } from '@/components/Field';
+import { api, post, getSession, setSession, withBase, BUSINESS_TYPES, Session } from '@/lib/api';
+import Field, { btnCls, inputCls } from '@/components/Field';
+import HelpTip from '@/components/HelpTip';
 
 type Account = {
   id: number;
@@ -34,6 +35,9 @@ export default function Usuarios() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
+  const [newDocType, setNewDocType] = useState<'RUC' | 'DNI'>('RUC');
+  const [showCreate, setShowCreate] = useState(false);
+
   const load = useCallback(async () => {
     const [nextAccounts, nextStores] = await Promise.all([
       api<Account[]>('/platform/accounts'), api<Store[]>('/platform/stores'),
@@ -42,6 +46,25 @@ export default function Usuarios() {
     setStores(nextStores);
   }, []);
   useEffect(() => { load().catch(e => setError(e.message)); }, [load]);
+
+  async function createStore(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(''); setNotice(''); setBusy('create-store');
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form)) as Record<string, string>;
+    try {
+      const created = await post<{ id: number; nombre: string }>('/platform/stores', values);
+      form.reset();
+      setNewDocType('RUC');
+      setShowCreate(false);
+      await load();
+      setNotice(`Tienda «${created.nombre}» dada de alta correctamente.`);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
 
   async function toggle(account: Account) {
     const active = !Boolean(account.active);
@@ -102,11 +125,60 @@ export default function Usuarios() {
 
   return (
     <Shell role="SUPERADMIN" title="Usuarios y negocios">
-      <p className="mb-5 text-sm leading-6 text-slate-600 dark:text-slate-300">
-        Panel del administrador global. Aquí puedes revisar las cuentas registradas, cambiar documentos, activar o desactivar accesos y eliminar cuentas sin historial financiero. También puedes abrir un panel de negocio para probarlo; los cambios que hagas ahí sí se guardan.
-      </p>
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
+        <p className="max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300">
+          Panel del administrador global. Aquí puedes dar de alta nuevas tiendas, revisar las cuentas registradas, cambiar documentos, activar o desactivar accesos y eliminar cuentas sin historial financiero. También puedes abrir un panel de negocio para probarlo; los cambios que hagas ahí sí se guardan.
+        </p>
+        <button type="button" onClick={() => setShowCreate(v => !v)} className={btnCls}>
+          {showCreate ? 'Ocultar formulario' : '+ Dar de alta tienda'}
+        </button>
+      </div>
       {error && <p role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{error}</p>}
       {notice && <p role="status" className="mb-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">{notice}</p>}
+
+      {showCreate && (
+        <section className="dashboard-card mb-6">
+          <h2 className="mb-1 text-base font-semibold">Dar de alta una nueva tienda</h2>
+          <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">Registra un comercio (RUC) o negocio personal (DNI) con sus credenciales de acceso.</p>
+          <form onSubmit={createStore} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="text-sm">
+              <label htmlFor="sa-tipo-doc">Tipo de documento</label>
+              <HelpTip text="RUC (11 dígitos) para comercio formal o DNI (8 dígitos) para persona natural con negocio." />
+              <select id="sa-tipo-doc" name="tipoDocumento" value={newDocType}
+                onChange={e => setNewDocType(e.target.value as 'RUC' | 'DNI')} className={inputCls}>
+                <option value="RUC">RUC (Comercio)</option>
+                <option value="DNI">DNI (Negocio personal)</option>
+              </select>
+            </div>
+            <Field label={newDocType} name="documento" type="text" inputMode="numeric"
+              minLength={newDocType === 'RUC' ? 11 : 8} maxLength={newDocType === 'RUC' ? 11 : 8}
+              pattern={newDocType === 'RUC' ? '[0-9]{11}' : '[0-9]{8}'} required
+              onChange={e => { e.currentTarget.value = e.currentTarget.value.replace(/\D/g, '').slice(0, newDocType === 'RUC' ? 11 : 8); }}
+              help={newDocType === 'RUC' ? 'Número de RUC de 11 dígitos del negocio.' : 'Número de DNI de 8 dígitos del titular.'} />
+            {newDocType === 'RUC' && (
+              <Field label="DNI del titular" name="dniPersonal" type="text" inputMode="numeric"
+                minLength={8} maxLength={8} pattern="[0-9]{8}" required
+                onChange={e => { e.currentTarget.value = e.currentTarget.value.replace(/\D/g, '').slice(0, 8); }}
+                help="DNI de 8 dígitos del representante o dueño del negocio." />
+            )}
+            <Field label="Nombre comercial" name="nombre" maxLength={120} required help="Nombre con el que se identifica la tienda en la plataforma." />
+            <div className="text-sm">
+              <label htmlFor="sa-giro">Giro del negocio</label>
+              <HelpTip text="Rubro comercial del establecimiento (bodega, frutería, carnicería, peluquería, spa, etc.)." />
+              <select id="sa-giro" name="giro" required defaultValue="Bodega" className={inputCls}>
+                {BUSINESS_TYPES.map(g => <option key={g} value={g}>{g}</option>)}
+              </select>
+            </div>
+            <Field label="Correo de acceso (Admin)" name="email" type="email" maxLength={120} required help="Correo con el que el administrador de la tienda iniciará sesión." />
+            <Field label="Contraseña inicial" name="password" type="password" minLength={8} maxLength={72} required help="Mínimo 8 caracteres para el primer acceso del administrador de la tienda." />
+            <div className="flex items-end">
+              <button disabled={busy === 'create-store'} className={`${btnCls} w-full`}>
+                {busy === 'create-store' ? 'Creando tienda…' : 'Registrar tienda'}
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
 
       <section className="mb-6 grid gap-3 sm:grid-cols-3">
         <div className="dashboard-card"><p className="text-sm text-slate-500">Cuentas registradas</p><p className="mt-1 text-3xl font-bold">{accounts.length}</p></div>
@@ -118,7 +190,7 @@ export default function Usuarios() {
         <div className="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
           <h2 className="font-semibold">Cuentas de usuario</h2>
         </div>
-        {accounts.length === 0 ? <p className="p-4 text-sm">Todavía no hay cuentas registradas.</p> : (
+        {accounts.length === 0 ? <p className="p-4 text-sm">Todavía no hay cuentas registradas. Usa «+ Dar de alta tienda» para crear la primera.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[850px] text-left text-sm">
               <thead className="bg-slate-50 dark:bg-slate-950"><tr>
@@ -171,7 +243,7 @@ function AccountRow({ account, active, busy, onToggle, onDelete, onSaveDocument,
   const docBusy = busy === `document:${account.storeId}`;
   return (
     <tr className="border-t border-slate-200 align-top dark:border-slate-800">
-      <td className="px-3 py-3"><strong>{account.nombre}</strong><p className="text-xs text-slate-500">{account.comercio}</p></td>
+      <td className="px-3 py-3"><strong>{account.nombre}</strong><p className="text-xs text-slate-500">{account.comercio} · {account.giro}</p></td>
       <td className="px-3 py-3">{account.role === 'ADMIN' ? account.tipo_documento === 'RUC' ? 'Comercio con RUC' : 'Negocio personal' : 'Cliente'}</td>
       <td className="px-3 py-3">
         {account.role === 'ADMIN' ? <div className="flex min-w-48 gap-1">

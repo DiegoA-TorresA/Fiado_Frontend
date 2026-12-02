@@ -105,6 +105,16 @@ export default function Clientes() {
     } catch (error) { setErr((error as Error).message); } finally { setBusy(false); }
   }
 
+  async function removeCustomer(customer: Customer) {
+    if (!window.confirm(`¿Eliminar a ${customer.nombre}? Solo se puede eliminar si no tiene compras ni pagos registrados.`)) return;
+    setErr(''); setNotice(''); setBusy(true);
+    try {
+      await api(`/customers/${customer.id}`, { method: 'DELETE' });
+      setNotice(`${customer.nombre} fue eliminado de tu lista.`);
+      await load();
+    } catch (error) { setErr((error as Error).message); } finally { setBusy(false); }
+  }
+
   async function copyInvite() {
     if (!invite) return;
     try {
@@ -140,7 +150,7 @@ export default function Clientes() {
         {invite && <section className="workspace-invite" aria-label="Enlace de acceso del cliente">
           <div>
             <h2>Enlace para {invite.name}</h2>
-            <p>Envíale este enlace para crear su contraseña. Es personal, de un solo uso y vence en 48 horas. Luego podrá ingresar con el documento de tu negocio, su DNI y la contraseña que cree.</p>
+            <p>Envíale este enlace para crear su contraseña. Es personal, de un solo uso y vence en 48 horas. Luego podrá ingresar con el nombre comercial o el RUC/DNI de tu negocio, su DNI y la contraseña que cree.</p>
             <code>{invite.url}</code>
           </div>
           <div className="workspace-invite-actions">
@@ -162,19 +172,19 @@ export default function Clientes() {
                 <Field label="Correo (opcional)" name="email" type="email" maxLength={120} help="Correo de contacto del cliente." />
               </div>
               <Field label="Dirección (opcional)" name="direccion" maxLength={160} help="Dirección de la vivienda dentro de la zona de influencia." />
-              <Field label="Línea de crédito" name="lmc" type="number" step="0.01" min="0.01" max="500" required help="Monto máximo de deuda: S/ 500.00." />
+              <Field label="Línea de crédito" name="lmc" type="number" step="0.01" min="0.01" max="10000" required help="Monto máximo de deuda permitido en la moneda del crédito (hasta 10,000.00)." />
               <div className="workspace-form-pair">
                 <Field label="Día de corte" name="diaCorte" type="number" min="1" max="30" step="1" defaultValue="20" required help="Último día del ciclo de compras." />
                 <Field label="Día de pago" name="diaPago" type="number" min="1" max="30" step="1" defaultValue="26" required help="Debe ser igual o posterior al corte." />
               </div>
               <div className="workspace-form-pair">
                 <Field label="Tipo de tasa" name="tipoTasa" options={['TEA', 'TNA']} help="Tasa efectiva o nominal anual." />
-                <Field label="Tasa pactada (%)" name="tasa" type="number" step="0.01" min="0.01" max="114.13" required help="Tope legal: 114.13% anual." />
+                <Field label="Tasa pactada (%)" name="tasa" type="number" step="0.0001" min="0.0001" max="114.13" required help="Tope legal BCRP (Ley 31143): 114.13% anual. Los cálculos derivan tasas a 7+ decimales." />
               </div>
               <Field label="Capitalización (si la tasa es nominal)" name="capitalizacion" options={['1', '15', '30']} defaultValue="1" help="Días de cada periodo de capitalización de una tasa nominal: 1 = diaria, 15 = quincenal, 30 = mensual (m = 360 / días)." />
               <div className="workspace-form-pair">
                 <Field label="Tipo de tasa moratoria" name="tipoTasaMora" options={['TEA', 'TNA']} help="La tasa moratoria también puede pactarse como efectiva o nominal anual." />
-                <Field label="Tasa moratoria anual (%)" name="tasaMora" type="number" step="0.01" min="0" max="15" defaultValue="0" required help="Se aplica solo por los días de atraso; máximo 15%." />
+                <Field label="Tasa moratoria anual (%)" name="tasaMora" type="number" step="0.0001" min="0" max="15" defaultValue="0" required help="Se aplica solo por los días de atraso; máximo 15% anual." />
               </div>
               <div className="workspace-form-pair">
                 <Field label="Moneda" name="moneda" options={['PEN', 'USD']} help="Moneda de la línea y de los créditos." />
@@ -198,12 +208,13 @@ export default function Clientes() {
                     <td>{customer.tipo_tasa} {Number(customer.tasa)}%{customer.tipo_tasa === 'TNA' ? <small>Cap. cada {customer.capitalizacion} día(s)</small> : null}<small>Mora {customer.tipo_tasa_mora} {Number(customer.tasa_mora)}%</small></td>
                     <td><span className={customer.accesoActivo ? 'workspace-access workspace-access-active' : 'workspace-access'}>{customer.accesoActivo ? 'Activo' : 'Pendiente'}</span></td>
                     <td><button type="button" disabled={busy || !customer.activo} onClick={() => resetAccess(customer)} className="workspace-text-button">{customer.accesoActivo ? 'Restablecer clave' : 'Crear acceso'}</button>
-                      <button type="button" disabled={busy} onClick={() => setActive(customer, !customer.activo)} className="workspace-text-button">{customer.activo ? 'Dar de baja' : 'Reactivar'}</button></td>
+                      <button type="button" disabled={busy} onClick={() => setActive(customer, !customer.activo)} className="workspace-text-button">{customer.activo ? 'Dar de baja' : 'Reactivar'}</button>
+                      <button type="button" disabled={busy} onClick={() => removeCustomer(customer)} title="Solo se puede eliminar si no tiene compras ni pagos" className="workspace-text-button">Eliminar</button></td>
                   </tr>)}</tbody>
                 </table>
               </div>
             )}
-            {list.length > 0 && <p className="workspace-list-note">La persona inicia sesión desde <strong>Acceso para clientes</strong> con el RUC o DNI de tu negocio, su DNI y la contraseña que cree.</p>}
+            {list.length > 0 && <p className="workspace-list-note">La persona inicia sesión desde <strong>Acceso para clientes</strong> con el nombre comercial o el RUC/DNI de tu negocio, su DNI y la contraseña que cree.</p>}
           </section>
         </div>
       </div>
