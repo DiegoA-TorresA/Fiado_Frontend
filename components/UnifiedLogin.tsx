@@ -1,12 +1,20 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
-import { Store, User } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Store } from 'lucide-react';
 import { post, setSession, withBase, Session } from '@/lib/api';
 import Field, { btnCls, Msg } from '@/components/Field';
 import AuthLayout from '@/components/AuthLayout';
 
-type LoginMode = 'negocio' | 'cliente';
+type StoreChoice = {
+  storeId: number;
+  nombre: string;
+  giro: string;
+};
+
+type LoginResponse =
+  | Session
+  | { selectStore: true; stores: StoreChoice[] };
 
 const destination = (session: Session) => session.role === 'SUPERADMIN'
   ? '/superadmin/comercios'
@@ -14,186 +22,143 @@ const destination = (session: Session) => session.role === 'SUPERADMIN'
     ? (session.tipoDocumento === 'DNI' ? '/negocio-personal' : '/comercio')
     : '/estado-cuenta';
 
-export default function UnifiedLogin({ initialMode = 'negocio' }: { initialMode?: LoginMode }) {
-  const [mode, setMode] = useState<LoginMode>(initialMode);
-  const [errorNegocio, setErrorNegocio] = useState('');
-  const [errorCliente, setErrorCliente] = useState('');
+export default function UnifiedLogin() {
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<{ identifier?: string; password?: string }>({});
+  const [storeChoices, setStoreChoices] = useState<StoreChoice[] | null>(null);
+  const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const param = new URLSearchParams(window.location.search).get('modo');
-    if (param === 'cliente' || param === 'negocio') {
-      setMode(param);
+  async function authenticate(storeId?: number) {
+    setError('');
+    if (!storeId) {
+      const errs: { identifier?: string; password?: string } = {};
+      const cleanId = identifier.trim();
+      if (!cleanId) {
+        errs.identifier = 'Este campo es obligatorio.';
+      } else if (!/^\d{8}$/.test(cleanId) && !/^\d{11}$/.test(cleanId) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanId)) {
+        errs.identifier = 'Ingresa un correo válido, RUC (11) o DNI (8).';
+      }
+      if (!password) errs.password = 'Este campo es obligatorio.';
+      if (errs.identifier || errs.password) {
+        setFieldErrors(errs);
+        return;
+      }
+      setFieldErrors({});
     }
-  }, []);
 
-  function switchMode(next: LoginMode) {
-    if (next === mode || busy) return;
-    setMode(next);
-    setErrorNegocio('');
-    setErrorCliente('');
-  }
-
-  async function submitNegocio(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setErrorNegocio('');
     setBusy(true);
-    const form = Object.fromEntries(new FormData(event.currentTarget));
     try {
-      const session = await post<Session>('/auth/login', form);
-      setSession(session);
-      window.location.href = withBase(destination(session));
+      const payload = storeId
+        ? { identifier: identifier.trim(), password, storeId }
+        : { identifier: identifier.trim(), password };
+      const res = await post<LoginResponse>('/auth/login', payload);
+      if ('selectStore' in res && res.selectStore) {
+        setStoreChoices(res.stores);
+        setBusy(false);
+        return;
+      }
+      setSession(res as Session);
+      window.location.href = withBase(destination(res as Session));
     } catch (e) {
-      setErrorNegocio((e as Error).message);
+      setError((e as Error).message);
       setBusy(false);
     }
   }
 
-  async function submitCliente(event: React.FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setErrorCliente('');
-    setBusy(true);
-    const form = Object.fromEntries(new FormData(event.currentTarget));
-    try {
-      const session = await post<Session>('/auth/customer-login', form);
-      setSession(session);
-      window.location.href = withBase('/estado-cuenta');
-    } catch (e) {
-      setErrorCliente((e as Error).message);
-      setBusy(false);
-    }
+    authenticate();
   }
-
-  const isClient = mode === 'cliente';
 
   return (
     <AuthLayout
-      title="Iniciar sesión"
+      title={storeChoices ? 'Elige tu negocio' : 'Iniciar sesión'}
       description={
-        isClient
-          ? 'Consulta el estado de tu crédito en tu negocio.'
-          : 'Ingresa a tu cuenta de negocio o administrador.'
+        storeChoices
+          ? 'Tu cuenta tiene crédito en más de un negocio. Selecciona cuál deseas consultar.'
+          : 'Ingresa con tu correo, RUC o DNI para acceder a tu panel.'
       }
-      variant={isClient ? 'customer' : 'login'}
+      variant={storeChoices ? 'customer' : 'login'}
     >
-      <div
-        className="auth-mode-tabs"
-        role="tablist"
-        aria-label="Tipo de acceso"
-        data-mode={mode}
-      >
-        <span className="auth-mode-indicator" aria-hidden="true" />
-        <button
-          type="button"
-          role="tab"
-          id="tab-negocio"
-          aria-controls="panel-negocio"
-          aria-selected={!isClient}
-          className={`auth-mode-tab${!isClient ? ' auth-mode-tab-active' : ''}`}
-          onClick={() => switchMode('negocio')}
-        >
-          <Store size={15} aria-hidden="true" />
-          Negocio / Admin
-        </button>
-        <button
-          type="button"
-          role="tab"
-          id="tab-cliente"
-          aria-controls="panel-cliente"
-          aria-selected={isClient}
-          className={`auth-mode-tab${isClient ? ' auth-mode-tab-active' : ''}`}
-          onClick={() => switchMode('cliente')}
-        >
-          <User size={15} aria-hidden="true" />
-          Cliente
-        </button>
-      </div>
-
-      <div className="auth-panels-stage">
-        <div
-          id="panel-negocio"
-          role="tabpanel"
-          aria-labelledby="tab-negocio"
-          aria-hidden={isClient}
-          className={`auth-panel auth-panel-left${!isClient ? ' is-active' : ''}`}
-        >
-          <form method="post" onSubmit={submitNegocio} autoComplete="on" className="auth-fields">
-            <Field
-              label="Correo electrónico"
-              name="email"
-              type="email"
-              autoComplete="username"
-              required={!isClient}
-              help="Usa el correo de tu negocio o cuenta de administrador."
-            />
-            <Field
-              label="Contraseña"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required={!isClient}
-              help="Escribe la contraseña de tu cuenta."
-            />
-            <Msg err={errorNegocio} />
-            <button className={`${btnCls} w-full`} disabled={busy || isClient}>
-              {busy && !isClient ? 'Ingresando…' : 'Ingresar'}
+      {storeChoices ? (
+        <div className="auth-fields">
+          <div className="grid gap-2.5">
+            {storeChoices.map(store => (
+              <button
+                key={store.storeId}
+                type="button"
+                disabled={busy}
+                onClick={() => authenticate(store.storeId)}
+                className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-left text-slate-800 hover:border-cyan-400 hover:bg-cyan-50/70 disabled:opacity-50"
+              >
+                <span className="flex items-center gap-3 min-w-0">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-cyan-50 text-cyan-700">
+                    <Store size={18} />
+                  </span>
+                  <span className="min-w-0">
+                    <strong className="block truncate text-sm font-bold text-slate-900">{store.nombre}</strong>
+                    <small className="block text-xs text-slate-500">{store.giro}</small>
+                  </span>
+                </span>
+                <ChevronRight size={16} className="shrink-0 text-slate-400" />
+              </button>
+            ))}
+          </div>
+          <Msg err={error} />
+          <p className="auth-footer">
+            <button
+              type="button"
+              onClick={() => { setStoreChoices(null); setError(''); }}
+              className="inline-flex items-center gap-1.5 font-semibold text-sky-700 hover:underline"
+            >
+              <ArrowLeft size={14} />
+              <span>Usar otra cuenta</span>
             </button>
-            <p className="auth-footer">
-              ¿Aún no tienes cuenta? <Link href="/registro" tabIndex={isClient ? -1 : undefined}>Registrarme</Link>
-            </p>
-          </form>
+          </p>
         </div>
-
-        <div
-          id="panel-cliente"
-          role="tabpanel"
-          aria-labelledby="tab-cliente"
-          aria-hidden={!isClient}
-          className={`auth-panel auth-panel-right${isClient ? ' is-active' : ''}`}
-        >
-          <form method="post" onSubmit={submitCliente} autoComplete="on" className="auth-fields">
-            <Field
-              label="Nombre o RUC/DNI del negocio"
-              name="nombreNegocio"
-              type="text"
-              autoComplete="organization"
-              maxLength={120}
-              required={isClient}
-              help="Escribe el nombre comercial o el RUC/DNI del negocio donde tienes el crédito."
-            />
-            <Field
-              label="Tu DNI personal"
-              name="dni"
-              type="text"
-              inputMode="numeric"
-              minLength={8}
-              maxLength={8}
-              pattern="[0-9]{8}"
-              required={isClient}
-              onChange={event => {
-                event.currentTarget.value = event.currentTarget.value.replace(/\D/g, '').slice(0, 8);
-              }}
-              help="DNI con el que el negocio registró tu crédito."
-            />
-            <Field
-              label="Contraseña"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required={isClient}
-              help="Si todavía no configuraste tu clave, solicita al negocio el enlace de activación."
-            />
-            <Msg err={errorCliente} />
-            <button className={`${btnCls} w-full`} disabled={busy || !isClient}>
-              {busy && isClient ? 'Ingresando…' : 'Ingresar'}
-            </button>
-            <p className="auth-footer">
-              ¿Primera vez como cliente? Solicita al negocio tu enlace de activación.
-            </p>
-          </form>
-        </div>
-      </div>
+      ) : (
+        <form method="post" onSubmit={handleSubmit} noValidate autoComplete="on" className="auth-fields">
+          <Field
+            label="Correo, RUC o DNI"
+            name="identifier"
+            type="text"
+            autoComplete="username"
+            placeholder="correo@ejemplo.pe, RUC (11) o DNI (8)"
+            value={identifier}
+            error={fieldErrors.identifier}
+            reserveError
+            onChange={e => {
+              setIdentifier(e.target.value);
+              setFieldErrors(prev => (prev.identifier ? { ...prev, identifier: undefined } : prev));
+            }}
+            maxLength={120}
+            help="Admin entra con correo; comercios con RUC (11 dígitos) o correo; clientes con DNI (8 dígitos) o correo."
+          />
+          <Field
+            label="Contraseña"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            error={fieldErrors.password}
+            reserveError
+            onChange={e => {
+              setPassword(e.target.value);
+              setFieldErrors(prev => (prev.password ? { ...prev, password: undefined } : prev));
+            }}
+            help="Escribe la contraseña de tu cuenta. Si eres cliente nuevo, pídele el enlace de activación a tu negocio."
+          />
+          <Msg err={error} />
+          <button className={`${btnCls} w-full`} disabled={busy}>
+            {busy ? 'Ingresando…' : 'Ingresar'}
+          </button>
+          <p className="auth-footer">
+            ¿Tienes un negocio y aún no tienes cuenta? <Link href="/registro">Registrarme</Link>
+          </p>
+        </form>
+      )}
     </AuthLayout>
   );
 }

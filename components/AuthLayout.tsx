@@ -34,17 +34,19 @@ export default function AuthLayout({ children, title, description, variant = 'lo
     <main className="auth-page">
       <section className={`auth-card${wide ? ' auth-card-wide' : ''}`}>
         <div className="auth-form">
-          <div className="auth-brand">
-            <img
-              src={withBase('/fiado-logo.png')}
-              alt="Fiado"
-              className="auth-brand-logo"
-            />
-            <span className="auth-brand-tagline">GESTIÓN PARA TU NEGOCIO</span>
-          </div>
-          <div className="auth-heading">
-            <h1>{title}</h1>
-            <p key={description} className="muted auth-desc-copy">{description}</p>
+          <div className={wide ? 'auth-top-wide' : undefined}>
+            <div className="auth-brand">
+              <img
+                src={withBase('/fiado-logo.png')}
+                alt="Fiado"
+                className="auth-brand-logo"
+              />
+              <span className="auth-brand-tagline">GESTIÓN PARA TU NEGOCIO</span>
+            </div>
+            <div className="auth-heading">
+              <h1>{title}</h1>
+              <p key={description} className="muted auth-desc-copy">{description}</p>
+            </div>
           </div>
           {children}
         </div>

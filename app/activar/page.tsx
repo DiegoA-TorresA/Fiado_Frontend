@@ -15,7 +15,7 @@ function Form() {
         <Field label="Repetir contraseña" name="confirm" type="password" autoComplete="new-password" minLength={8} required disabled={!token || Boolean(ok)} help="Escríbela de nuevo para confirmar." />
         <Msg err={err} ok={ok} />
         {!ok && <button className={`${btnCls} w-full workspace-primary-button`} disabled={!token}>Crear contraseña</button>}
-        {ok && <p className="auth-footer"><Link href="/login/cliente">Ir al acceso para clientes</Link></p>}
+        {ok && <p className="auth-footer"><Link href="/login">Ir a iniciar sesión</Link></p>}
         {!token && <p className="auth-footer">El enlace puede haber vencido o ya se utilizó. Solicita otro en tu negocio.</p>}
       </form>
     </AuthLayout>
