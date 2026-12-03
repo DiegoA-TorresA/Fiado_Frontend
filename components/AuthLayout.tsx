@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import BrandLogo from './BrandLogo';
+import { withBase } from '@/lib/api';
 
 type AuthLayoutProps = {
   children: ReactNode;
@@ -8,14 +8,6 @@ type AuthLayoutProps = {
   variant?: 'login' | 'register' | 'customer';
   wide?: boolean;
 };
-
-function BrandMark() {
-  return (
-    <span className="brand-mark" aria-hidden="true">
-      <BrandLogo size={60} />
-    </span>
-  );
-}
 
 function LedgerIllustration() {
   return (
@@ -43,13 +35,16 @@ export default function AuthLayout({ children, title, description, variant = 'lo
       <section className={`auth-card${wide ? ' auth-card-wide' : ''}`}>
         <div className="auth-form">
           <div className="auth-brand">
-            <BrandMark />
-            <span><strong>Fiado</strong><small>GESTIÓN PARA TU NEGOCIO</small></span>
+            <img
+              src={withBase('/fiado-logo.png')}
+              alt="Fiado"
+              className="auth-brand-logo"
+            />
+            <span className="auth-brand-tagline">GESTIÓN PARA TU NEGOCIO</span>
           </div>
           <div className="auth-heading">
-            <p className="eyebrow">{variant === 'register' ? 'EMPIEZA EN FIADO' : 'BIENVENIDO A FIADO'}</p>
             <h1>{title}</h1>
-            <p className="muted">{description}</p>
+            <p key={description} className="muted auth-desc-copy">{description}</p>
           </div>
           {children}
         </div>
@@ -57,10 +52,12 @@ export default function AuthLayout({ children, title, description, variant = 'lo
           <span className="auth-orbit auth-orbit-one" />
           <span className="auth-orbit auth-orbit-two" />
           <div className="auth-aside-content">
-            <p className="auth-aside-kicker">CRÉDITOS BARRIALES, MÁS SIMPLES</p>
+            <p className="auth-aside-kicker">{variant === 'register' ? 'EMPIEZA EN FIADO' : 'BIENVENIDO A FIADO'}</p>
             <LedgerIllustration />
-            <h2>{greeting}</h2>
-            <p>{support}</p>
+            <div key={variant} className="auth-aside-copy">
+              <h2>{greeting}</h2>
+              <p>{support}</p>
+            </div>
             <div className="auth-aside-points">
               <span><i /> Clientes y créditos</span>
               <span><i /> Ventas y cobros</span>
