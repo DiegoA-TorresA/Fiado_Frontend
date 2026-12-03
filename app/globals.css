@@ -94,20 +94,30 @@
   .auth-orbit { @apply pointer-events-none absolute rounded-full border border-white/20; }
   .auth-orbit-one { width: 180px; height: 180px; top: 16%; left: -130px; }
   .auth-orbit-two { width: 110px; height: 110px; right: -75px; bottom: 23%; }
-  .app-header { @apply flex flex-wrap items-center gap-4 border-b border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-slate-800 dark:bg-slate-900; }
+  .app-header { @apply sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur shadow-sm dark:border-slate-800 dark:bg-slate-900/95; }
+  .app-header-inner { @apply mx-auto flex w-full max-w-[1440px] flex-wrap items-center gap-x-5 gap-y-2.5 px-4 py-3 sm:px-6 lg:px-10; }
   .app-brand { @apply flex items-center gap-2.5 text-xl font-black tracking-tight text-[#081329] dark:text-white; }
   .brand-mini { @apply grid h-8 w-8 place-items-center rounded-lg bg-indigo-600 text-white; }
   .brand-mini-svg { @apply shrink-0; filter: drop-shadow(0 3px 6px rgb(34 148 214 / 24%)); }
-  .app-nav { @apply flex flex-1 flex-wrap gap-2 text-sm; }
-  .nav-link { @apply rounded-lg px-3 py-2 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-indigo-300; }
-  .logout-link { @apply ml-auto rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800; }
-  .app-main { @apply mx-auto max-w-6xl px-4 py-8 md:px-8; }
+  .header-role-pill { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-wide; }
+  .header-role-superadmin { @apply bg-cyan-50 text-cyan-800 ring-1 ring-cyan-200 dark:bg-cyan-950/70 dark:text-cyan-300 dark:ring-cyan-800; }
+  .header-role-admin { @apply bg-sky-50 text-sky-800 ring-1 ring-sky-200 dark:bg-sky-950/70 dark:text-sky-300 dark:ring-sky-800; }
+  .header-role-client { @apply bg-slate-100 text-slate-700 ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700; }
+  .app-nav { @apply flex flex-1 flex-wrap items-center gap-1.5 text-sm; }
+  .nav-link { @apply rounded-lg px-3 py-1.5 font-medium text-slate-600 hover:bg-cyan-50 hover:text-cyan-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-cyan-300; }
+  .nav-link-active { @apply bg-cyan-50 font-semibold text-cyan-800 ring-1 ring-cyan-200/80 dark:bg-cyan-950/60 dark:text-cyan-300 dark:ring-cyan-800/80; }
+  .app-header-user { @apply ml-auto flex items-center gap-2.5; }
+  .header-user-chip { @apply hidden sm:inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300; }
+  .logout-link { @apply inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-600 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-800 dark:hover:text-white; }
+  .app-main { @apply mx-auto w-full max-w-[1440px] px-4 py-7 sm:px-6 lg:px-10; }
   .page-title { @apply mb-5 text-2xl font-bold tracking-tight; }
   .dashboard-card { @apply rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900; }
   .dashboard-link { @apply inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500; }
-  .status-pill { @apply inline-flex rounded-full px-2.5 py-1 text-xs font-semibold; }
+  .status-pill { @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold; }
   .status-active { @apply bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300; }
   .status-disabled { @apply bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300; }
+  .superadmin-modal-backdrop { @apply fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm; }
+  .superadmin-modal { @apply relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900; }
 }
 
 @media (max-width: 760px) {
