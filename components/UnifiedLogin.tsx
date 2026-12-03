@@ -50,9 +50,10 @@ export default function UnifiedLogin() {
 
     setBusy(true);
     try {
+      const cleanId = identifier.trim();
       const payload = storeId
-        ? { identifier: identifier.trim(), password, storeId }
-        : { identifier: identifier.trim(), password };
+        ? { identifier: cleanId, email: cleanId, password, storeId }
+        : { identifier: cleanId, email: cleanId, password };
       const res = await post<LoginResponse>('/auth/login', payload);
       if ('selectStore' in res && res.selectStore) {
         setStoreChoices(res.stores);
